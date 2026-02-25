@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Zenbot — Image Hatch</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #1a1a2e; color: #e0e0e0; padding: 16px; }
+    h1 { text-align: center; margin-bottom: 16px; color: #fff; font-size: 22px; }
+
+    /* 3-panel layout */
+    #panels { display: flex; gap: 16px; max-width: 1600px; margin: 0 auto; }
+    .panel {
+      flex: 1; min-width: 0;
+      background: #16213e; border-radius: 10px; padding: 14px;
+    }
+    .panel h2 { font-size: 15px; margin-bottom: 10px; color: #7c83ff; }
+    .panel h3 { font-size: 13px; margin: 10px 0 6px; color: #aaa; }
+
+    /* Upload */
+    #upload-area {
+      padding: 30px; border: 2px dashed #444; border-radius: 8px;
+      text-align: center; cursor: pointer; transition: border-color 0.2s;
+    }
+    #upload-area:hover, #upload-area.dragover { border-color: #7c83ff; }
+    #upload-area input { display: none; }
+    #upload-area p { font-size: 14px; color: #888; }
+
+    /* Images */
+    .img-row { display: flex; gap: 8px; margin-top: 8px; }
+    .img-row img { max-width: 100%; height: auto; border-radius: 4px; background: #000; }
+    .img-box { flex: 1; text-align: center; }
+    .img-box span { display: block; font-size: 11px; color: #666; margin-bottom: 2px; }
+    #img-original, #img-adjusted { max-width: 100%; max-height: 200px; object-fit: contain; }
+
+    /* Curve editor */
+    #curve-container {
+      position: relative; width: 200px; height: 200px; margin: 0 auto;
+      border: 1px solid #333; cursor: crosshair;
+    }
+    #curve-canvas { display: block; width: 200px; height: 200px; }
+    #curve-hint { text-align: center; font-size: 11px; color: #555; margin-top: 4px; }
+    #curve-reset {
+      display: block; margin: 6px auto 0; padding: 3px 14px;
+      background: #2a2a4a; color: #aaa; border: 1px solid #444;
+      border-radius: 4px; cursor: pointer; font-size: 11px;
+    }
+    #curve-reset:hover { background: #3a3a5a; color: #fff; }
+
+    /* Form controls */
+    .ctrl { margin-bottom: 8px; }
+    .ctrl label { display: block; font-size: 12px; color: #888; margin-bottom: 2px; }
+    .ctrl input[type=number], .ctrl input[type=text], .ctrl select {
+      width: 100%; padding: 4px 6px; background: #0f1a30; color: #ddd;
+      border: 1px solid #333; border-radius: 4px; font-size: 13px;
+    }
+    .ctrl-row { display: flex; gap: 8px; }
+    .ctrl-row .ctrl { flex: 1; }
+
+    .btn {
+      display: block; width: 100%; padding: 8px; margin-top: 10px;
+      background: #7c83ff; color: #fff; border: none; border-radius: 6px;
+      font-size: 14px; cursor: pointer; font-weight: 600;
+    }
+    .btn:hover { background: #6b72e8; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-secondary {
+      background: #2a2a4a; color: #aaa; border: 1px solid #444;
+    }
+    .btn-secondary:hover { background: #3a3a5a; color: #fff; }
+    .btn-danger { background: #ff5252; }
+    .btn-danger:hover { background: #e04444; }
+
+    /* Hatch preview */
+    #hatch-preview {
+      width: 100%; aspect-ratio: 4/3; background: #fff; border-radius: 4px;
+      margin-top: 8px;
+    }
+
+    /* Stats */
+    #hatch-stats { font-size: 12px; color: #888; margin-top: 6px; text-align: center; }
+
+    /* Table */
+    #table-wrap {
+      max-width: 1600px; margin: 16px auto 0; display: none;
+      max-height: 260px; overflow-y: auto; border-radius: 8px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+    thead { position: sticky; top: 0; }
+    th { background: #16213e; padding: 5px 6px; text-align: left; font-size: 11px; }
+    td { padding: 3px 6px; border-bottom: 1px solid #2a2a4a; }
+    tr:nth-child(even) td { background: rgba(255,255,255,0.02); }
+    .pen-down { color: #4caf50; }
+    .pen-up { color: #ff5252; }
+
+    /* Robot status */
+    .status-connected { color: #4caf50; }
+    .status-disconnected { color: #ff5252; }
+    .status-connecting { color: #ffc107; }
+
+    /* Progress bar */
+    #progress-bar-wrap {
+      width: 100%; height: 8px; background: #0f1a30;
+      border-radius: 4px; margin-top: 6px; overflow: hidden; display: none;
+    }
+    #progress-bar {
+      height: 100%; background: #7c83ff; width: 0%;
+      transition: width 0.3s ease; border-radius: 4px;
+    }
+
+    /* Position display */
+    .pos-display {
+      font-size: 12px; color: #7c83ff; margin: 6px 0;
+      font-family: "SF Mono", "Fira Code", monospace;
+      padding: 6px 8px; background: #0f1a30; border-radius: 4px;
+      min-height: 28px; line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+
+<h1>Zenbot &mdash; Image Hatch</h1>
+
+<div id="panels">
+
+  <!-- PANEL 1: Load Image -->
+  <div class="panel">
+    <h2>1. Load Image</h2>
+    <div id="upload-area">
+      <p>Drop image or click</p>
+      <input type="file" id="file-input" accept="image/*">
+    </div>
+    <div class="img-row" id="img-row" style="display:none">
+      <div class="img-box">
+        <span>Original</span>
+        <img id="img-original">
+      </div>
+    </div>
+  </div>
+
+  <!-- PANEL 2: Tune & Hatch -->
+  <div class="panel">
+    <h2>2. Tune &amp; Hatch</h2>
+
+    <h3>Tone Curve</h3>
+    <div id="curve-container">
+      <canvas id="curve-canvas" width="200" height="200"></canvas>
+    </div>
+    <div id="curve-hint">Click: add &bull; Drag: move &bull; Right-click: remove</div>
+    <button id="curve-reset">Reset</button>
+    <div class="img-row" style="margin-top:8px">
+      <div class="img-box">
+        <span>Adjusted</span>
+        <img id="img-adjusted">
+      </div>
+    </div>
+
+    <h3>Geometry</h3>
+    <div class="ctrl">
+      <label>Shape</label>
+      <select id="geo-type">
+        <option value="rect" selected>Rectangle (auto-fit)</option>
+        <option value="circle">Circle</option>
+      </select>
+    </div>
+
+    <div id="rect-fields">
+      <div class="ctrl-row">
+        <div class="ctrl"><label>W (mm)</label><input type="number" id="rect-w" value="200" min="1" step="0.1"></div>
+        <div class="ctrl"><label>H (mm)</label><input type="number" id="rect-h" value="130" min="1" step="0.1"></div>
+      </div>
+      <div id="rect-computed" style="font-size:11px;color:#555;margin-top:4px">Fits in 200 × 130 mm box</div>
+    </div>
+    <div id="circle-fields" style="display:none">
+      <div class="ctrl-row">
+        <div class="ctrl"><label>Center X (mm)</label><input type="number" id="circle-cx" value="100" step="5"></div>
+        <div class="ctrl"><label>Center Y (mm)</label><input type="number" id="circle-cy" value="75" step="5"></div>
+      </div>
+      <div class="ctrl"><label>Radius (mm)</label><input type="number" id="circle-r" value="75" min="5" step="5"></div>
+    </div>
+
+    <div class="ctrl"><label>Offset (mm)</label><input type="number" id="offset" value="0" step="1"></div>
+
+    <h3>Hatch Parameters</h3>
+    <div class="ctrl-row">
+      <div class="ctrl"><label>Angle (&deg;)</label><input type="number" id="angle" value="33" min="0" max="180" step="1"></div>
+      <div class="ctrl"><label>Step (mm)</label><input type="number" id="step" value="5" min="0.1" max="10" step="0.1"></div>
+    </div>
+
+    <div class="ctrl"><label>Threshold (0-255)</label><input type="number" id="threshold" value="128" min="0" max="255" step="5"></div>
+
+    <button class="btn" id="generate-btn">Generate Hatch</button>
+
+    <canvas id="hatch-preview" width="400" height="300"></canvas>
+    <div id="hatch-stats"></div>
+  </div>
+
+  <!-- PANEL 3: Draw -->
+  <div class="panel">
+    <h2>3. Draw</h2>
+
+    <h3>Robot Connection</h3>
+    <div class="ctrl-row">
+      <div class="ctrl" style="flex:2">
+        <label>IP Address</label>
+        <input type="text" id="robot-ip" value="192.168.1.6">
+      </div>
+      <div class="ctrl" style="flex:1; display:flex; align-items:flex-end">
+        <button class="btn btn-secondary" id="connect-btn" style="margin-top:0">Connect</button>
+      </div>
+    </div>
+    <div id="conn-status" style="font-size:12px; margin:4px 0;" class="status-disconnected">Disconnected</div>
+
+    <h3>Center Point</h3>
+    <div class="ctrl-row">
+      <div class="ctrl"><label>X (mm)</label><input type="number" id="center-x" value="200" step="1"></div>
+      <div class="ctrl"><label>Y (mm)</label><input type="number" id="center-y" value="0" step="1"></div>
+      <div class="ctrl"><label>Z (mm)</label><input type="number" id="center-z" value="0" step="0.5"></div>
+    </div>
+    <button class="btn btn-secondary" id="read-pos-btn" disabled>Read from Head</button>
+    <div id="pos-display" class="pos-display">--</div>
+
+    <h3>Z Levels (relative to Center Z)</h3>
+    <div class="ctrl-row">
+      <div class="ctrl"><label>Draw offset (mm)</label><input type="number" id="z-offset" value="0" step="0.5"></div>
+      <div class="ctrl"><label>Pullaway (mm)</label><input type="number" id="z-pullaway" value="10" step="0.5"></div>
+    </div>
+    <div class="ctrl-row" style="margin-top:4px">
+      <button class="btn btn-secondary" id="goto-draw-btn" disabled style="flex:1;margin-top:0;font-size:12px;padding:5px">Go to Draw Z</button>
+      <button class="btn btn-secondary" id="goto-pull-btn" disabled style="flex:1;margin-top:0;font-size:12px;padding:5px">Go to Pullaway Z</button>
+    </div>
+
+    <h3>Speed</h3>
+    <div class="ctrl">
+      <label>Speed Factor (%)</label>
+      <input type="number" id="robot-speed" value="25" min="1" max="100" step="5">
+    </div>
+
+    <h3>Draw Mode</h3>
+    <div class="ctrl">
+      <select id="draw-mode">
+        <option value="line">Draw Line (test)</option>
+        <option value="rect">Draw Rectangle Outline</option>
+        <option value="circle">Draw Circle Outline</option>
+        <option value="hatch" selected>Draw Hatched Image</option>
+      </select>
+    </div>
+
+    <div id="line-fields" style="display:none">
+      <div class="ctrl-row">
+        <div class="ctrl"><label>X1 (mm)</label><input type="number" id="line-x1" value="0" step="1"></div>
+        <div class="ctrl"><label>Y1 (mm)</label><input type="number" id="line-y1" value="0" step="1"></div>
+      </div>
+      <div class="ctrl-row">
+        <div class="ctrl"><label>X2 (mm)</label><input type="number" id="line-x2" value="50" step="1"></div>
+        <div class="ctrl"><label>Y2 (mm)</label><input type="number" id="line-y2" value="0" step="1"></div>
+      </div>
+    </div>
+
+    <button class="btn" id="execute-btn" disabled>Execute</button>
+    <button class="btn btn-danger" id="stop-btn" style="display:none">STOP</button>
+
+    <div id="draw-status" style="font-size:12px; color:#888; margin-top:8px;"></div>
+    <div id="progress-bar-wrap"><div id="progress-bar"></div></div>
+
+    <h3>Log</h3>
+    <pre id="robot-log" style="font-size:11px; color:#8f8; background:#0a0f1a; padding:8px; border-radius:4px; max-height:200px; overflow-y:auto; white-space:pre-wrap; word-break:break-all; font-family:'SF Mono','Fira Code',monospace;"></pre>
+  </div>
+
+</div>
+
+<div id="table-wrap">
+  <table>
+    <thead><tr><th>#</th><th>x1</th><th>y1</th><th>x2</th><th>y2</th><th>pen</th></tr></thead>
+    <tbody id="seg-body"></tbody>
+  </table>
+</div>
+
+<script>
+  /* === DOM === */
+  const uploadArea  = document.getElementById('upload-area');
+  const fileInput   = document.getElementById('file-input');
+  const imgOriginal = document.getElementById('img-original');
+  const imgAdjusted = document.getElementById('img-adjusted');
+  const imgRow      = document.getElementById('img-row');
+
+  const curveCanvas = document.getElementById('curve-canvas');
+  const curveCtx    = curveCanvas.getContext('2d');
+  const CSIZ = 200;
+
+  const geoSelect    = document.getElementById('geo-type');
+  const rectFields   = document.getElementById('rect-fields');
+  const circleFields = document.getElementById('circle-fields');
+  const generateBtn  = document.getElementById('generate-btn');
+  const hatchCanvas  = document.getElementById('hatch-preview');
+  const hatchCtx     = hatchCanvas.getContext('2d');
+  const hatchStats   = document.getElementById('hatch-stats');
+  const segBody      = document.getElementById('seg-body');
+  const tableWrap    = document.getElementById('table-wrap');
+
+  let imageUploaded = false;
+  let imgW = 640, imgH = 480;
+
+  /* === Geometry toggle === */
+  geoSelect.addEventListener('change', () => {
+    rectFields.style.display = geoSelect.value === 'rect' ? '' : 'none';
+    circleFields.style.display = geoSelect.value === 'circle' ? '' : 'none';
+  });
+
+  /* ============================================================
+     UPLOAD
+     ============================================================ */
+  uploadArea.addEventListener('click', () => fileInput.click());
+  uploadArea.addEventListener('dragover', e => { e.preventDefault(); uploadArea.classList.add('dragover'); });
+  uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('dragover'));
+  uploadArea.addEventListener('drop', e => {
+    e.preventDefault(); uploadArea.classList.remove('dragover');
+    if (e.dataTransfer.files.length) uploadFile(e.dataTransfer.files[0]);
+  });
+  fileInput.addEventListener('change', () => { if (fileInput.files.length) uploadFile(fileInput.files[0]); });
+
+  async function uploadFile(file) {
+    const form = new FormData();
+    form.append('image', file);
+    uploadArea.innerHTML = '<p>Loading...</p>';
+    const res = await fetch('/upload', { method: 'POST', body: form });
+    if (!res.ok) { uploadArea.innerHTML = '<p>Error. Try again.</p>'; return; }
+    const data = await res.json();
+    imageUploaded = true;
+    imgW = data.width;
+    imgH = data.height;
+    uploadArea.innerHTML = '<p>Loaded. Drop another to replace.</p>';
+    imgOriginal.src = data.original;
+    imgAdjusted.src = data.adjusted;
+    imgRow.style.display = '';
+    updateFittedRect();
+  }
+
+  /* ============================================================
+     CURVE EDITOR
+     ============================================================ */
+  let curvePoints = [{x:0,y:0},{x:255,y:255}];
+  let dragging = null;
+  let curveDebounce = null;
+
+  function drawCurve() {
+    const c = curveCtx;
+    c.fillStyle = '#111'; c.fillRect(0,0,CSIZ,CSIZ);
+    c.strokeStyle = '#2a2a2a'; c.lineWidth = 1;
+    for (let i=1;i<4;i++) {
+      const p = Math.round(i*CSIZ/4)+0.5;
+      c.beginPath(); c.moveTo(p,0); c.lineTo(p,CSIZ); c.stroke();
+      c.beginPath(); c.moveTo(0,p); c.lineTo(CSIZ,p); c.stroke();
+    }
+    c.strokeStyle='#333'; c.beginPath(); c.moveTo(0,CSIZ); c.lineTo(CSIZ,0); c.stroke();
+
+    const sorted=[...curvePoints].sort((a,b)=>a.x-b.x);
+    const xs=sorted.map(p=>p.x), ys=sorted.map(p=>p.y);
+    const scale = CSIZ/255;
+
+    c.strokeStyle='#7c83ff'; c.lineWidth=2; c.beginPath();
+    for(let px=0;px<256;px++){
+      const ov=lerpArr(xs,ys,px);
+      const cx=px*scale, cy=CSIZ-1-ov*scale;
+      px===0?c.moveTo(cx,cy):c.lineTo(cx,cy);
+    }
+    c.stroke();
+
+    for(const p of curvePoints){
+      const cx=p.x*scale, cy=CSIZ-1-p.y*scale;
+      c.fillStyle='#7c83ff'; c.beginPath(); c.arc(cx,cy,4,0,Math.PI*2); c.fill();
+      c.strokeStyle='#fff'; c.lineWidth=1; c.stroke();
+    }
+  }
+
+  function lerpArr(xs,ys,v){
+    if(v<=xs[0])return ys[0]; if(v>=xs[xs.length-1])return ys[ys.length-1];
+    for(let i=0;i<xs.length-1;i++){
+      if(v>=xs[i]&&v<=xs[i+1]){const t=(v-xs[i])/(xs[i+1]-xs[i]);return ys[i]+t*(ys[i+1]-ys[i]);}
+    }
+    return v;
+  }
+
+  function curveFromMouse(e){
+    const r=curveCanvas.getBoundingClientRect();
+    const scale=CSIZ/255;
+    const mx=e.clientX-r.left, my=e.clientY-r.top;
+    return {x:Math.round(Math.max(0,Math.min(255,mx/scale))), y:Math.round(Math.max(0,Math.min(255,(CSIZ-1-my)/scale)))};
+  }
+
+  function findNear(e,radius){
+    const r=curveCanvas.getBoundingClientRect();
+    const mx=e.clientX-r.left, my=e.clientY-r.top;
+    const scale=CSIZ/255;
+    let best=-1,bd=Infinity;
+    for(let i=0;i<curvePoints.length;i++){
+      const p=curvePoints[i];
+      const d=Math.sqrt((p.x*scale-mx)**2+((CSIZ-1-p.y*scale)-my)**2);
+      if(d<radius&&d<bd){best=i;bd=d;}
+    }
+    return best;
+  }
+
+  curveCanvas.addEventListener('mousedown',e=>{
+    if(e.button===2){e.preventDefault();
+      const i=findNear(e,10);
+      if(i>0&&i<curvePoints.length-1){curvePoints.splice(i,1);drawCurve();scheduleTune();}
+      return;
+    }
+    const i=findNear(e,10);
+    if(i>=0){dragging=i;}else{curvePoints.push(curveFromMouse(e));dragging=curvePoints.length-1;drawCurve();}
+  });
+  curveCanvas.addEventListener('mousemove',e=>{
+    if(dragging===null)return;
+    const v=curveFromMouse(e);
+    if(dragging===0){curvePoints[0].y=v.y;curvePoints[0].x=0;}
+    else if(curvePoints[dragging]===curvePoints.find(p=>p.x===255)){curvePoints[dragging].y=v.y;curvePoints[dragging].x=255;}
+    else{curvePoints[dragging].x=v.x;curvePoints[dragging].y=v.y;}
+    drawCurve();
+  });
+  curveCanvas.addEventListener('mouseup',()=>{if(dragging!==null){dragging=null;scheduleTune();}});
+  curveCanvas.addEventListener('mouseleave',()=>{if(dragging!==null){dragging=null;scheduleTune();}});
+  curveCanvas.addEventListener('contextmenu',e=>e.preventDefault());
+  document.getElementById('curve-reset').addEventListener('click',()=>{
+    curvePoints=[{x:0,y:0},{x:255,y:255}]; drawCurve(); scheduleTune();
+  });
+
+  function scheduleTune(){
+    clearTimeout(curveDebounce);
+    curveDebounce=setTimeout(tuneImage,200);
+  }
+
+  async function tuneImage(){
+    if(!imageUploaded)return;
+    const sorted=[...curvePoints].sort((a,b)=>a.x-b.x);
+    const res=await fetch('/api/tune',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({curve_points:sorted.map(p=>[p.x,p.y])})});
+    if(!res.ok)return;
+    const data=await res.json();
+    imgAdjusted.src=data.adjusted;
+  }
+
+  drawCurve();
+
+  /* ============================================================
+     FITTED RECTANGLE CALC
+     ============================================================ */
+  const rectComputed = document.getElementById('rect-computed');
+  const rectWInput = document.getElementById('rect-w');
+  const rectHInput = document.getElementById('rect-h');
+  const MAX_BOX_W = 200, MAX_BOX_H = 130;
+
+  function updateFittedRect() {
+    if (!imageUploaded) return;
+    const aspect = imgW / imgH;
+    let w, h;
+    if (MAX_BOX_W / MAX_BOX_H > aspect) {
+      h = MAX_BOX_H; w = h * aspect;
+    } else {
+      w = MAX_BOX_W; h = w / aspect;
+    }
+    rectWInput.value = w.toFixed(1);
+    rectHInput.value = h.toFixed(1);
+    rectComputed.textContent = `Fits in ${MAX_BOX_W} \u00d7 ${MAX_BOX_H} mm box`;
+  }
+
+  /* ============================================================
+     HATCH GENERATION
+     ============================================================ */
+  generateBtn.addEventListener('click', generateHatch);
+
+  async function generateHatch(){
+    if(!imageUploaded)return;
+    generateBtn.textContent='Generating...';
+    const body={
+      geo_type: geoSelect.value,
+      angle_deg: parseFloat(document.getElementById('angle').value),
+      step_mm: parseFloat(document.getElementById('step').value),
+      threshold: parseInt(document.getElementById('threshold').value),
+      rect_w: parseFloat(document.getElementById('rect-w').value),
+      rect_h: parseFloat(document.getElementById('rect-h').value),
+      circle_cx: parseFloat(document.getElementById('circle-cx').value),
+      circle_cy: parseFloat(document.getElementById('circle-cy').value),
+      circle_r: parseFloat(document.getElementById('circle-r').value),
+      offset_mm: parseFloat(document.getElementById('offset').value),
+    };
+    const res=await fetch('/api/hatch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    generateBtn.textContent='Generate Hatch';
+    if(!res.ok)return;
+    const data=await res.json();
+    renderHatch(data);
+  }
+
+  let lastHatchData = null;
+
+  function renderHatch(data){
+    lastHatchData = data;
+    const geo=data.geometry;
+    const segs=data.segments;
+    const stats=data.stats;
+    const cw=hatchCanvas.width, ch=hatchCanvas.height;
+    const c=hatchCtx;
+
+    c.fillStyle='#ffffff'; c.fillRect(0,0,cw,ch);
+
+    // Scale geometry to fit canvas with padding
+    const pad=20;
+    const scaleX=(cw-2*pad)/geo.w_mm;
+    const scaleY=(ch-2*pad)/geo.h_mm;
+    const scale=Math.min(scaleX,scaleY);
+    const ox=pad+(cw-2*pad-geo.w_mm*scale)/2;
+    const oy=pad+(ch-2*pad-geo.h_mm*scale)/2;
+
+    function tx(x){return ox+x*scale;}
+    function ty(y){return oy+y*scale;}
+
+    // Draw geometry outline
+    c.strokeStyle='#ccc'; c.lineWidth=1; c.setLineDash([4,4]);
+    if(geo.type==='rect'){
+      c.strokeRect(tx(0),ty(0),geo.w_mm*scale,geo.h_mm*scale);
+    } else {
+      const cx=parseFloat(document.getElementById('circle-cx').value);
+      const cy=parseFloat(document.getElementById('circle-cy').value);
+      const r=parseFloat(document.getElementById('circle-r').value)+parseFloat(document.getElementById('offset').value);
+      c.beginPath(); c.arc(tx(cx),ty(cy),r*scale,0,Math.PI*2); c.stroke();
+    }
+    c.setLineDash([]);
+
+    // Draw segments
+    for(const s of segs){
+      if(s.pen_down){
+        c.strokeStyle='#000'; c.lineWidth=1.5; c.setLineDash([]);
+      } else {
+        c.strokeStyle='rgba(200,200,200,0.4)'; c.lineWidth=0.5; c.setLineDash([2,3]);
+      }
+      c.beginPath();
+      c.moveTo(tx(s.x1_mm),ty(s.y1_mm));
+      c.lineTo(tx(s.x2_mm),ty(s.y2_mm));
+      c.stroke();
+    }
+    c.setLineDash([]);
+
+    hatchStats.textContent=`${stats.draw_segments} draw + ${stats.retract_segments} retract = ${stats.total_segments} segments | ${geo.w_mm} x ${geo.h_mm} mm`;
+
+    // Table
+    tableWrap.style.display='';
+    const show=segs.slice(0,500);
+    let html='';
+    for(let i=0;i<show.length;i++){
+      const s=show[i];
+      const cls=s.pen_down?'pen-down':'pen-up';
+      html+=`<tr><td>${i+1}</td><td>${s.x1_mm}</td><td>${s.y1_mm}</td><td>${s.x2_mm}</td><td>${s.y2_mm}</td><td class="${cls}">${s.pen_down?'DOWN':'UP'}</td></tr>`;
+    }
+    if(segs.length>500) html+=`<tr><td colspan="6" style="text-align:center;color:#666">...${segs.length-500} more</td></tr>`;
+    segBody.innerHTML=html;
+  }
+
+  /* ============================================================
+     ROBOT CONTROL
+     ============================================================ */
+  const connectBtn  = document.getElementById('connect-btn');
+  const connStatus  = document.getElementById('conn-status');
+  const readPosBtn  = document.getElementById('read-pos-btn');
+  const posDisplay  = document.getElementById('pos-display');
+  const executeBtn  = document.getElementById('execute-btn');
+  const stopBtn     = document.getElementById('stop-btn');
+  const drawStatus  = document.getElementById('draw-status');
+  const progressWrap = document.getElementById('progress-bar-wrap');
+  const progressBar  = document.getElementById('progress-bar');
+  const gotoDrawBtn = document.getElementById('goto-draw-btn');
+  const gotoPullBtn = document.getElementById('goto-pull-btn');
+  const drawModeSelect = document.getElementById('draw-mode');
+  const lineFields = document.getElementById('line-fields');
+
+  /* --- Draw mode toggle (show/hide line fields) --- */
+  drawModeSelect.addEventListener('change', () => {
+    lineFields.style.display = drawModeSelect.value === 'line' ? '' : 'none';
+  });
+
+  let robotConnected = false;
+  let statusPollTimer = null;
+  let logSeen = 0;
+  const robotLog = document.getElementById('robot-log');
+
+  /* --- Connect / Disconnect --- */
+  connectBtn.addEventListener('click', async () => {
+    if (robotConnected) {
+      connectBtn.textContent = 'Disconnecting...';
+      connectBtn.disabled = true;
+      const res = await fetch('/api/robot/disconnect', {method:'POST'});
+      connectBtn.disabled = false;
+      if (res.ok) {
+        robotConnected = false;
+        connectBtn.textContent = 'Connect';
+        connStatus.textContent = 'Disconnected';
+        connStatus.className = 'status-disconnected';
+        readPosBtn.disabled = true;
+        executeBtn.disabled = true;
+        gotoDrawBtn.disabled = true;
+        gotoPullBtn.disabled = true;
+        posDisplay.textContent = '--';
+        stopStatusPoll();
+      } else {
+        const d = await res.json();
+        connStatus.textContent = 'Error: ' + d.error;
+        connectBtn.textContent = 'Disconnect';
+      }
+    } else {
+      const ip = document.getElementById('robot-ip').value;
+      connectBtn.textContent = 'Connecting...';
+      connectBtn.disabled = true;
+      connStatus.textContent = 'Connecting...';
+      connStatus.className = 'status-connecting';
+      const res = await fetch('/api/robot/connect', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ip})
+      });
+      connectBtn.disabled = false;
+      if (res.ok) {
+        robotConnected = true;
+        connectBtn.textContent = 'Disconnect';
+        connStatus.textContent = 'Connected to ' + ip;
+        connStatus.className = 'status-connected';
+        readPosBtn.disabled = false;
+        executeBtn.disabled = false;
+        gotoDrawBtn.disabled = false;
+        gotoPullBtn.disabled = false;
+        startStatusPoll();
+      } else {
+        const d = await res.json();
+        connStatus.textContent = 'Failed: ' + d.error;
+        connStatus.className = 'status-disconnected';
+        connectBtn.textContent = 'Connect';
+      }
+    }
+  });
+
+  /* --- Read from Head --- */
+  readPosBtn.addEventListener('click', async () => {
+    readPosBtn.textContent = 'Reading...';
+    readPosBtn.disabled = true;
+    const res = await fetch('/api/robot/read_position', {method:'POST'});
+    readPosBtn.textContent = 'Read from Head';
+    readPosBtn.disabled = false;
+    if (res.ok) {
+      const d = await res.json();
+      const o = d.origin;
+      document.getElementById('center-x').value = o.x;
+      document.getElementById('center-y').value = o.y;
+      document.getElementById('center-z').value = o.z;
+      posDisplay.textContent = `Read: X=${o.x}  Y=${o.y}  Z=${o.z}  R=${o.r}`;
+    } else {
+      const d = await res.json();
+      posDisplay.textContent = 'Error: ' + d.error;
+    }
+  });
+
+  /* --- Speed --- */
+  document.getElementById('robot-speed').addEventListener('change', async () => {
+    if (!robotConnected) return;
+    const speed = parseInt(document.getElementById('robot-speed').value);
+    await fetch('/api/robot/speed', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({speed})
+    });
+  });
+
+  /* --- Go to Z buttons --- */
+  async function gotoZ(zVal) {
+    const cx = parseFloat(document.getElementById('center-x').value);
+    const cy = parseFloat(document.getElementById('center-y').value);
+    const cz = parseFloat(document.getElementById('center-z').value);
+    await fetch('/api/robot/goto', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({x: cx, y: cy, z: cz + zVal, r: 0})
+    });
+  }
+  gotoDrawBtn.addEventListener('click', () => gotoZ(parseFloat(document.getElementById('z-offset').value)));
+  gotoPullBtn.addEventListener('click', () => gotoZ(parseFloat(document.getElementById('z-pullaway').value)));
+
+  /* --- Execute Drawing --- */
+  executeBtn.addEventListener('click', async () => {
+    const mode = document.getElementById('draw-mode').value;
+
+    if (mode === 'hatch' && (!lastHatchData || !lastHatchData.segments.length)) {
+      drawStatus.textContent = 'Generate hatch first before drawing.';
+      return;
+    }
+
+    const body = {
+      mode,
+      center_x: parseFloat(document.getElementById('center-x').value),
+      center_y: parseFloat(document.getElementById('center-y').value),
+      center_z: parseFloat(document.getElementById('center-z').value),
+      z_offset: parseFloat(document.getElementById('z-offset').value),
+      z_pullaway: parseFloat(document.getElementById('z-pullaway').value),
+      rect_w: parseFloat(document.getElementById('rect-w').value),
+      rect_h: parseFloat(document.getElementById('rect-h').value),
+      circle_cx: parseFloat(document.getElementById('circle-cx').value),
+      circle_cy: parseFloat(document.getElementById('circle-cy').value),
+      circle_r: parseFloat(document.getElementById('circle-r').value),
+      offset_mm: parseFloat(document.getElementById('offset').value),
+      line_x1: parseFloat(document.getElementById('line-x1').value),
+      line_y1: parseFloat(document.getElementById('line-y1').value),
+      line_x2: parseFloat(document.getElementById('line-x2').value),
+      line_y2: parseFloat(document.getElementById('line-y2').value),
+    };
+    executeBtn.disabled = true;
+    stopBtn.style.display = '';
+    drawStatus.textContent = 'Starting...';
+    progressWrap.style.display = '';
+    progressBar.style.width = '0%';
+
+    const res = await fetch('/api/robot/draw', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(body)
+    });
+
+    if (!res.ok) {
+      const d = await res.json();
+      drawStatus.textContent = 'Error: ' + d.error;
+      executeBtn.disabled = false;
+      stopBtn.style.display = 'none';
+      progressWrap.style.display = 'none';
+    }
+  });
+
+  /* --- Stop --- */
+  stopBtn.addEventListener('click', async () => {
+    stopBtn.disabled = true;
+    await fetch('/api/robot/stop', {method:'POST'});
+    stopBtn.disabled = false;
+  });
+
+  /* --- Status Polling --- */
+  function startStatusPoll() {
+    if (statusPollTimer) return;
+    statusPollTimer = setInterval(pollStatus, 500);
+  }
+
+  function stopStatusPoll() {
+    if (statusPollTimer) {
+      clearInterval(statusPollTimer);
+      statusPollTimer = null;
+    }
+  }
+
+  async function pollStatus() {
+    try {
+      const res = await fetch('/api/robot/status?log_since=' + logSeen);
+      if (!res.ok) return;
+      const data = await res.json();
+
+      // Append new log entries
+      if (data.log && data.log.length > 0) {
+        robotLog.textContent += data.log.join('\n') + '\n';
+        logSeen = data.log_total;
+        robotLog.scrollTop = robotLog.scrollHeight;
+      }
+
+      // Live position update
+      if (data.position) {
+        const p = data.position;
+        posDisplay.textContent = `Live: X=${p.x}  Y=${p.y}  Z=${p.z}  R=${p.r}`;
+      }
+
+      // Draw progress
+      if (data.drawing) {
+        const prog = data.progress;
+        const pct = prog.total > 0 ? Math.round(100 * prog.current / prog.total) : 0;
+        drawStatus.textContent = `${prog.status} \u2014 ${prog.current}/${prog.total} (${pct}%)`;
+        progressWrap.style.display = '';
+        progressBar.style.width = pct + '%';
+        executeBtn.disabled = true;
+        stopBtn.style.display = '';
+      } else {
+        const st = data.progress.status;
+        if (st === 'done') {
+          drawStatus.textContent = 'Drawing complete!';
+          drawStatus.style.color = '#4caf50';
+        } else if (st.startsWith('error')) {
+          drawStatus.textContent = st;
+          drawStatus.style.color = '#ff5252';
+        } else if (st === 'stopped') {
+          drawStatus.textContent = 'Drawing stopped.';
+          drawStatus.style.color = '#ffc107';
+        } else {
+          drawStatus.style.color = '#888';
+        }
+        if (st !== 'idle') {
+          progressWrap.style.display = 'none';
+        }
+        executeBtn.disabled = !robotConnected;
+        stopBtn.style.display = 'none';
+      }
+
+      // Handle external disconnect
+      if (!data.connected && robotConnected) {
+        robotConnected = false;
+        connectBtn.textContent = 'Connect';
+        connStatus.textContent = 'Disconnected';
+        connStatus.className = 'status-disconnected';
+        readPosBtn.disabled = true;
+        executeBtn.disabled = true;
+        gotoDrawBtn.disabled = true;
+        gotoPullBtn.disabled = true;
+        stopStatusPoll();
+      }
+    } catch(e) { /* polling error, ignore */ }
+  }
+
+  /* ============================================================
+     PERSIST INPUT FIELDS VIA LOCALSTORAGE
+     ============================================================ */
+  const STORAGE_KEY = 'zenbot_fields';
+  const persistIds = [
+    'robot-ip', 'center-x', 'center-y', 'center-z',
+    'z-offset', 'z-pullaway', 'robot-speed', 'draw-mode',
+    'line-x1', 'line-y1', 'line-x2', 'line-y2',
+    'geo-type', 'rect-w', 'rect-h', 'circle-cx', 'circle-cy', 'circle-r',
+    'offset', 'angle', 'step', 'threshold',
+  ];
+
+  function saveFields() {
+    const data = {};
+    for (const id of persistIds) {
+      const el = document.getElementById(id);
+      if (el) data[id] = el.value;
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  }
+
+  function loadFields() {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    try {
+      const data = JSON.parse(raw);
+      for (const id of persistIds) {
+        if (data[id] !== undefined) {
+          const el = document.getElementById(id);
+          if (el) el.value = data[id];
+        }
+      }
+      // Sync visibility of conditional fields
+      geoSelect.dispatchEvent(new Event('change'));
+      drawModeSelect.dispatchEvent(new Event('change'));
+    } catch(e) {}
+  }
+
+  loadFields();
+
+  for (const id of persistIds) {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('change', saveFields);
+  }
+</script>
+
+</body>
+</html>
