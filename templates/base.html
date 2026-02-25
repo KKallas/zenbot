@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Zenbot — Image Hatch</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<h1>Zenbot &mdash; Image Hatch</h1>
+
+<div id="panels">
+  {% block panels %}{% endblock %}
+</div>
+
+{% block extra %}{% endblock %}
+
+<script src="{{ url_for('static', filename='js/upload.js') }}"></script>
+<script src="{{ url_for('static', filename='js/curve_editor.js') }}"></script>
+<script src="{{ url_for('static', filename='js/hatch.js') }}"></script>
+<script src="{{ url_for('static', filename='js/robot.js') }}"></script>
+<script src="{{ url_for('static', filename='js/persist.js') }}"></script>
+
+</body>
+</html>

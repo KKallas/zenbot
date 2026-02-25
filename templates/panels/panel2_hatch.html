@@ -1,0 +1,61 @@
+<!-- Panel 2: Tune & Hatch -->
+<div class="panel">
+  <h2>2. Tune &amp; Hatch</h2>
+
+  <h3>Tone Curve</h3>
+  <div id="curve-container">
+    <canvas id="curve-canvas" width="200" height="200"></canvas>
+  </div>
+  <div id="curve-hint">Click: add &bull; Drag: move &bull; Right-click: remove</div>
+  <button id="curve-reset">Reset</button>
+  <div class="img-row" style="margin-top:8px">
+    <div class="img-box">
+      <span>Adjusted</span>
+      <img id="img-adjusted">
+    </div>
+  </div>
+
+  <h3>Geometry</h3>
+  <div class="ctrl">
+    <label>Shape</label>
+    <select id="geo-type">
+      <option value="rect" selected>Rectangle (auto-fit)</option>
+      <option value="circle">Circle</option>
+    </select>
+  </div>
+
+  <div id="rect-fields">
+    <div class="ctrl-row">
+      <div class="ctrl"><label>W (mm)</label><input type="number" id="rect-w" value="200" min="1" step="0.1"></div>
+      <div class="ctrl"><label>H (mm)</label><input type="number" id="rect-h" value="130" min="1" step="0.1"></div>
+    </div>
+    <div id="rect-computed" style="font-size:11px;color:#555;margin-top:4px">Fits in 200 × 130 mm box</div>
+  </div>
+  <div id="circle-fields" style="display:none">
+    <div class="ctrl-row">
+      <div class="ctrl"><label>Center X (mm)</label><input type="number" id="circle-cx" value="100" step="5"></div>
+      <div class="ctrl"><label>Center Y (mm)</label><input type="number" id="circle-cy" value="75" step="5"></div>
+    </div>
+    <div class="ctrl"><label>Radius (mm)</label><input type="number" id="circle-r" value="75" min="5" step="5"></div>
+  </div>
+
+  <div class="ctrl"><label>Offset (mm)</label><input type="number" id="offset" value="0" step="1"></div>
+
+  <h3>Hatch Parameters</h3>
+  <div class="ctrl-row">
+    <div class="ctrl"><label>Angle (&deg;)</label><input type="number" id="angle" value="33" min="0" max="180" step="1"></div>
+    <div class="ctrl"><label>Step (mm)</label><input type="number" id="step" value="5" min="0.1" max="10" step="0.1"></div>
+  </div>
+
+  <div class="ctrl"><label>Threshold (0-255)</label><input type="number" id="threshold" value="128" min="0" max="255" step="5"></div>
+
+  <div class="ctrl-row">
+    <div class="ctrl"><label>Min gap (mm)</label><input type="number" id="min-gap" value="5" min="0" max="50" step="0.5"></div>
+    <div class="ctrl"><label>Gap size (mm)</label><input type="number" id="target-gap" value="8" min="0" max="50" step="0.5"></div>
+  </div>
+
+  <button class="btn" id="generate-btn">Generate Hatch</button>
+
+  <canvas id="hatch-preview" width="400" height="300"></canvas>
+  <div id="hatch-stats"></div>
+</div>

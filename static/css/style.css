@@ -1,0 +1,111 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #1a1a2e; color: #e0e0e0; padding: 16px; }
+h1 { text-align: center; margin-bottom: 16px; color: #fff; font-size: 22px; }
+
+/* 3-panel layout */
+#panels { display: flex; gap: 16px; max-width: 1600px; margin: 0 auto; }
+.panel {
+  flex: 1; min-width: 0;
+  background: #16213e; border-radius: 10px; padding: 14px;
+}
+.panel h2 { font-size: 15px; margin-bottom: 10px; color: #7c83ff; }
+.panel h3 { font-size: 13px; margin: 10px 0 6px; color: #aaa; }
+
+/* Upload */
+#upload-area {
+  padding: 30px; border: 2px dashed #444; border-radius: 8px;
+  text-align: center; cursor: pointer; transition: border-color 0.2s;
+}
+#upload-area:hover, #upload-area.dragover { border-color: #7c83ff; }
+#upload-area input { display: none; }
+#upload-area p { font-size: 14px; color: #888; }
+
+/* Images */
+.img-row { display: flex; gap: 8px; margin-top: 8px; }
+.img-row img { max-width: 100%; height: auto; border-radius: 4px; background: #000; }
+.img-box { flex: 1; text-align: center; }
+.img-box span { display: block; font-size: 11px; color: #666; margin-bottom: 2px; }
+#img-original, #img-adjusted { max-width: 100%; max-height: 200px; object-fit: contain; }
+
+/* Curve editor */
+#curve-container {
+  position: relative; width: 200px; height: 200px; margin: 0 auto;
+  border: 1px solid #333; cursor: crosshair;
+}
+#curve-canvas { display: block; width: 200px; height: 200px; }
+#curve-hint { text-align: center; font-size: 11px; color: #555; margin-top: 4px; }
+#curve-reset {
+  display: block; margin: 6px auto 0; padding: 3px 14px;
+  background: #2a2a4a; color: #aaa; border: 1px solid #444;
+  border-radius: 4px; cursor: pointer; font-size: 11px;
+}
+#curve-reset:hover { background: #3a3a5a; color: #fff; }
+
+/* Form controls */
+.ctrl { margin-bottom: 8px; }
+.ctrl label { display: block; font-size: 12px; color: #888; margin-bottom: 2px; }
+.ctrl input[type=number], .ctrl input[type=text], .ctrl select {
+  width: 100%; padding: 4px 6px; background: #0f1a30; color: #ddd;
+  border: 1px solid #333; border-radius: 4px; font-size: 13px;
+}
+.ctrl-row { display: flex; gap: 8px; }
+.ctrl-row .ctrl { flex: 1; }
+
+.btn {
+  display: block; width: 100%; padding: 8px; margin-top: 10px;
+  background: #7c83ff; color: #fff; border: none; border-radius: 6px;
+  font-size: 14px; cursor: pointer; font-weight: 600;
+}
+.btn:hover { background: #6b72e8; }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-secondary {
+  background: #2a2a4a; color: #aaa; border: 1px solid #444;
+}
+.btn-secondary:hover { background: #3a3a5a; color: #fff; }
+.btn-danger { background: #ff5252; }
+.btn-danger:hover { background: #e04444; }
+
+/* Hatch preview */
+#hatch-preview {
+  width: 100%; aspect-ratio: 4/3; background: #fff; border-radius: 4px;
+  margin-top: 8px;
+}
+
+/* Stats */
+#hatch-stats { font-size: 12px; color: #888; margin-top: 6px; text-align: center; }
+
+/* Table */
+#table-wrap {
+  max-width: 1600px; margin: 16px auto 0; display: none;
+  max-height: 260px; overflow-y: auto; border-radius: 8px;
+}
+table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+thead { position: sticky; top: 0; }
+th { background: #16213e; padding: 5px 6px; text-align: left; font-size: 11px; }
+td { padding: 3px 6px; border-bottom: 1px solid #2a2a4a; }
+tr:nth-child(even) td { background: rgba(255,255,255,0.02); }
+.pen-down { color: #4caf50; }
+.pen-up { color: #ff5252; }
+
+/* Robot status */
+.status-connected { color: #4caf50; }
+.status-disconnected { color: #ff5252; }
+.status-connecting { color: #ffc107; }
+
+/* Progress bar */
+#progress-bar-wrap {
+  width: 100%; height: 8px; background: #0f1a30;
+  border-radius: 4px; margin-top: 6px; overflow: hidden; display: none;
+}
+#progress-bar {
+  height: 100%; background: #7c83ff; width: 0%;
+  transition: width 0.3s ease; border-radius: 4px;
+}
+
+/* Position display */
+.pos-display {
+  font-size: 12px; color: #7c83ff; margin: 6px 0;
+  font-family: "SF Mono", "Fira Code", monospace;
+  padding: 6px 8px; background: #0f1a30; border-radius: 4px;
+  min-height: 28px; line-height: 1.4;
+}
